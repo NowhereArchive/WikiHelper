@@ -602,7 +602,7 @@ app.post("/complaint", async (c) => {
   const complaint = parseComplaintInput(body);
   if (!complaint) {
     return c.json({
-      error: "Enter a title and description, and provide up to 5 valid HTTP or HTTPS URLs.",
+      error: "Enter a title and description, and provide up to 5 valid URLs.",
     }, 400);
   }
 

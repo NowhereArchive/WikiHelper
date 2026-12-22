@@ -40,6 +40,7 @@ export function homePage(sitekey: string): string {
       }
 
       .topbar {
+        position: relative;
         display: flex;
         align-items: center;
         justify-content: space-between;
@@ -55,6 +56,48 @@ export function homePage(sitekey: string): string {
         font-weight: 650;
         text-decoration: none;
       }
+
+      .help summary {
+        color: var(--teal-dark);
+        font-size: 14px;
+        font-weight: 600;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+        cursor: pointer;
+      }
+
+      .help summary:focus-visible {
+        outline: 2px solid var(--teal-dark);
+        outline-offset: 3px;
+      }
+
+      .help-panel {
+        position: absolute;
+        z-index: 1;
+        top: calc(100% + 8px);
+        right: 0;
+        width: min(440px, calc(100vw - 32px));
+        padding: 18px;
+        border: 1px solid var(--line);
+        background: var(--surface);
+        box-shadow: 0 4px 16px rgba(32, 33, 34, .14);
+      }
+
+      .help-panel h2 {
+        margin: 0;
+        font-size: 18px;
+        font-weight: 600;
+      }
+
+      .help-panel p, .help-panel li {
+        color: var(--muted);
+        font-size: 13px;
+        line-height: 1.55;
+      }
+
+      .help-panel p { margin: 12px 0 0; }
+      .help-panel ul { margin: 10px 0 0; padding-left: 20px; }
+      .help-panel li + li { margin-top: 8px; }
 
       main { padding: 38px 0 60px; }
 
@@ -244,6 +287,18 @@ export function homePage(sitekey: string): string {
     <div class="shell">
       <header class="topbar">
         <a class="brand" href="/" aria-label="WikiHelper home">WikiHelper</a>
+        <details class="help">
+          <summary>How this works</summary>
+          <div class="help-panel">
+            <h2>What happens when you send a form</h2>
+            <p>The admin sees the details and links you submit. Your IP address is not included in the message or shared with the admin. A protected one-way hash is used separately to enforce hourly spam limits.</p>
+            <ul>
+              <li><strong>Refresh pages:</strong> The admin reviews each request. If accepted, it refreshes page caches only and page content is not changed.</li>
+              <li><strong>Messages and complaints:</strong> These go privately to the admin on Telegram. They are not posted on the wiki or used to change pages.</li>
+            </ul>
+            <p>No name or account is attached automatically. If you include identifying details in your message or links, the admin will see them.</p>
+          </div>
+        </details>
       </header>
 
       <main>
@@ -352,7 +407,7 @@ export function homePage(sitekey: string): string {
                 <label for="complaint-urls">Affected page URLs <span class="hint">(optional)</span></label>
                 <textarea id="complaint-urls" name="affectedUrls" maxlength="1500"
                   placeholder="Paste one URL per line"></textarea>
-                <p class="hint">Add up to 5 HTTP or HTTPS links.</p>
+                <p class="hint">Add up to 5 links.</p>
               </div>
 
               <div class="field">
