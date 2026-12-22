@@ -120,10 +120,12 @@ async function sendMessage(
   chatId: string | number,
   text: string,
   replyMarkup?: TelegramInlineKeyboard,
+  parseMode?: "HTML",
 ): Promise<number> {
   const result = await callTelegram(env, "sendMessage", {
     chat_id: chatId,
     text,
+    ...(parseMode ? { parse_mode: parseMode } : {}),
     ...(replyMarkup ? { reply_markup: replyMarkup } : {}),
   });
   const messageId = parseMessageId(result);
@@ -231,16 +233,38 @@ export async function sendComplaintNotification(
     env,
     env.ADMIN_TELEGRAM_ID,
     [
-      "Complaint from WikiHelper",
-      `Title: ${complaint.title}`,
+      "📝 <b>New complaint</b>",
       "",
-      "Description:",
-      complaint.description,
+      `<b>${escapeHtml(complaint.title)}</b>`,
+      "",
+      escapeHtml(complaint.description),
       ...(complaint.affectedUrls.length > 0
-        ? ["", "Affected URLs:", ...complaint.affectedUrls]
+        ? [
+            "",
+            "<b>Affected pages</b>",
+            ...complaint.affectedUrls.map(
+              (url, index) =>
+                `${index + 1}. <a href="${escapeHtml(url)}">${escapeHtml(url)}</a>`,
+            ),
+          ]
         : []),
     ].join("\n"),
+    undefined,
+    "HTML",
   );
+}
+
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (character) => {
+    switch (character) {
+      case "&": return "&amp;";
+      case "<": return "&lt;";
+      case ">": return "&gt;";
+      case '"': return "&quot;";
+      case "'": return "&#39;";
+      default: return character;
+    }
+  });
 }
 
 function parseCallback(value: unknown): TelegramCallback | null {
