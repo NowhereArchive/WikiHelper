@@ -2,14 +2,23 @@ import { Hono } from "hono";
 import { processQueuedJob, processScheduledJobs } from "./job-runner";
 import { MediaWikiApiError, MediaWikiClient } from "./mediawiki";
 import { homePage } from "./page";
-import { handleTelegramUpdate, sendAdminMessage, sendRequestNotification } from "./telegram";
-import type { AppBindings, NewRequestInput, WikiRequest } from "./types";
+import {
+  handleTelegramUpdate,
+  sendAdminMessage,
+  sendComplaintNotification,
+  sendRequestNotification,
+} from "./telegram";
+import type { AppBindings, ComplaintInput, NewRequestInput, WikiRequest } from "./types";
 
 const app = new Hono<{ Bindings: AppBindings }>();
 
 const MAX_TARGET_LENGTH = 200;
 const MAX_NOTE_LENGTH = 500;
 const MAX_MESSAGE_LENGTH = 2000;
+const MAX_COMPLAINT_TITLE_LENGTH = 120;
+const MAX_COMPLAINT_URLS_LENGTH = 1500;
+const MAX_COMPLAINT_URLS = 5;
+const MAX_COMPLAINT_URL_LENGTH = 500;
 const MAX_PENDING_REQUESTS = 20;
 const RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000;
 const TURNSTILE_SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
@@ -122,6 +131,75 @@ function parseAdminMessage(value: unknown): string | null {
 
   const message = value.message.trim();
   return message.length > 0 ? message : null;
+}
+
+function parseComplaintInput(value: unknown): ComplaintInput | null {
+  if (
+    typeof value !== "object" ||
+    value === null ||
+    Array.isArray(value) ||
+    !("title" in value) ||
+    !("description" in value)
+  ) {
+    return null;
+  }
+
+  if (
+    typeof value.title !== "string" ||
+    value.title.length > MAX_COMPLAINT_TITLE_LENGTH ||
+    /[\u0000-\u001f\u007f]/.test(value.title) ||
+    typeof value.description !== "string" ||
+    value.description.length > MAX_MESSAGE_LENGTH ||
+    /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value.description)
+  ) {
+    return null;
+  }
+
+  const title = value.title.trim();
+  const description = value.description.trim();
+  if (!title || !description) {
+    return null;
+  }
+
+  let rawAffectedUrls = "";
+  if ("affectedUrls" in value && value.affectedUrls !== undefined && value.affectedUrls !== null) {
+    if (
+      typeof value.affectedUrls !== "string" ||
+      value.affectedUrls.length > MAX_COMPLAINT_URLS_LENGTH
+    ) {
+      return null;
+    }
+    rawAffectedUrls = value.affectedUrls;
+  }
+
+  const affectedUrls = rawAffectedUrls
+    .split(/\r\n?|\n/)
+    .map((url) => url.trim())
+    .filter(Boolean);
+  if (affectedUrls.length > MAX_COMPLAINT_URLS) {
+    return null;
+  }
+
+  for (const url of affectedUrls) {
+    if (url.length > MAX_COMPLAINT_URL_LENGTH || /[\u0000-\u001f\u007f]/.test(url)) {
+      return null;
+    }
+
+    try {
+      const parsedUrl = new URL(url);
+      if (
+        (parsedUrl.protocol !== "https:" && parsedUrl.protocol !== "http:") ||
+        parsedUrl.username !== "" ||
+        parsedUrl.password !== ""
+      ) {
+        return null;
+      }
+    } catch {
+      return null;
+    }
+  }
+
+  return { title, description, affectedUrls };
 }
 
 function parseTurnstileToken(value: unknown): string | null {
@@ -505,6 +583,66 @@ app.post("/message", async (c) => {
   }
 
   console.log(JSON.stringify({ event: "admin_message_sent", length: message.length }));
+  return c.json({ status: "sent" });
+});
+
+app.post("/complaint", async (c) => {
+  const contentLength = Number(c.req.header("content-length") ?? 0);
+  if (contentLength > 8192) {
+    return c.json({ error: "Complaint is too large." }, 413);
+  }
+
+  let body: unknown;
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ error: "Invalid JSON body." }, 400);
+  }
+
+  const complaint = parseComplaintInput(body);
+  if (!complaint) {
+    return c.json({
+      error: "Enter a title and description, and provide up to 5 valid HTTP or HTTPS URLs.",
+    }, 400);
+  }
+
+  if (!(await verifyTurnstile(c.env, parseTurnstileToken(body), "file_complaint"))) {
+    return c.json({ error: "Complete the security check and try again." }, 403);
+  }
+
+  const hourlySubmissionLimit = getHourlySubmissionLimit(c.env);
+  if (hourlySubmissionLimit === null) {
+    console.error(JSON.stringify({ event: "invalid_submission_rate_limit_configuration" }));
+    return c.json({ error: "The service is temporarily unavailable." }, 500);
+  }
+
+  const requesterIp = c.req.header("CF-Connecting-IP")?.trim() || "unknown";
+  const requesterHash = await hashRequesterIp(requesterIp, c.env.REQUESTER_HASH_SECRET);
+  if (!requesterHash) {
+    console.error(JSON.stringify({ event: "requester_hash_secret_missing_or_weak" }));
+    return c.json({ error: "The service is temporarily unavailable." }, 500);
+  }
+  const requestCount = await consumeRequesterRateLimit(c.env, requesterHash, Date.now());
+  if (requestCount === null) {
+    return c.json({ error: "Unable to process complaint." }, 500);
+  }
+  if (requestCount > hourlySubmissionLimit) {
+    return c.json({ error: "You've hit the hourly limit. Try again in a bit." }, 429);
+  }
+
+  try {
+    await sendComplaintNotification(c.env, complaint);
+  } catch (error) {
+    console.error(
+      JSON.stringify({
+        event: "complaint_notification_failed",
+        errorType: error instanceof Error ? error.name : "unknown",
+      }),
+    );
+    return c.json({ error: "Could not deliver the complaint. Try again later." }, 502);
+  }
+
+  console.log(JSON.stringify({ event: "complaint_sent" }));
   return c.json({ status: "sent" });
 });
 

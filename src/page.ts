@@ -256,6 +256,7 @@ export function homePage(sitekey: string): string {
           <select id="tool-choice">
             <option value="refresh">Refresh pages</option>
             <option value="message">Message the admin</option>
+            <option value="complaint">File a complaint</option>
           </select>
         </div>
 
@@ -330,6 +331,46 @@ export function homePage(sitekey: string): string {
             </form>
           </section>
 
+          <section class="sheet tool-view" id="complaint-view" aria-labelledby="complaint-title" hidden>
+            <h2 class="section-heading" id="complaint-title">File a complaint</h2>
+            <p class="section-copy">Tell the admin what happened. Add links to the affected wiki pages if you have them.</p>
+
+            <form id="complaint-form">
+              <div class="field">
+                <label for="complaint-subject">Title</label>
+                <input id="complaint-subject" name="title" type="text" maxlength="120" required
+                  autocomplete="off" placeholder="A short summary of the issue">
+              </div>
+
+              <div class="field">
+                <label for="complaint-description">Description</label>
+                <textarea id="complaint-description" name="description" maxlength="2000" required
+                  placeholder="Describe what happened and what needs attention."></textarea>
+              </div>
+
+              <div class="field">
+                <label for="complaint-urls">Affected page URLs <span class="hint">(optional)</span></label>
+                <textarea id="complaint-urls" name="affectedUrls" maxlength="1500"
+                  placeholder="Paste one URL per line"></textarea>
+                <p class="hint">Add up to 5 HTTP or HTTPS links.</p>
+              </div>
+
+              <div class="field">
+                <div id="complaint-turnstile"></div>
+                <p class="hint">Complete the security check before sending.</p>
+              </div>
+
+              <div class="form-bottom">
+                <button class="send" id="complaint-button" type="submit">
+                  <span id="complaint-button-label">Send complaint</span>
+                </button>
+                <span class="assurance">Your IP is never shown to the admin. A scrambled version is used only to limit spam.</span>
+              </div>
+              <p class="hint">Limited to a few submissions per hour.</p>
+              <div class="notice" id="complaint-notice" role="status" aria-live="polite"></div>
+            </form>
+          </section>
+
         </div>
       </main>
     </div>
@@ -337,13 +378,16 @@ export function homePage(sitekey: string): string {
     <script>
       const form = document.getElementById("request-form");
       const messageForm = document.getElementById("message-form");
+      const complaintForm = document.getElementById("complaint-form");
       const toolChoice = document.getElementById("tool-choice");
       const typeField = document.getElementById("request-type");
       const targetField = document.getElementById("target");
       const noteField = document.getElementById("note");
       const messageField = document.getElementById("message");
+      const complaintTitleField = document.getElementById("complaint-subject");
       let requestWidgetId;
       let messageWidgetId;
+      let complaintWidgetId;
 
       function renderMessageWidget() {
         if (messageWidgetId === undefined && window.turnstile) {
@@ -354,12 +398,29 @@ export function homePage(sitekey: string): string {
         }
       }
 
+      function renderComplaintWidget() {
+        if (complaintWidgetId === undefined && window.turnstile) {
+          complaintWidgetId = window.turnstile.render("#complaint-turnstile", {
+            sitekey: ${sitekeyLiteral},
+            action: "file_complaint",
+          });
+        }
+      }
+
       toolChoice.addEventListener("change", () => {
-        const showMessage = toolChoice.value === "message";
-        document.getElementById("refresh-view").hidden = showMessage;
-        document.getElementById("message-view").hidden = !showMessage;
-        if (showMessage) renderMessageWidget();
-        (showMessage ? messageField : targetField).focus();
+        const selectedTool = toolChoice.value;
+        document.getElementById("refresh-view").hidden = selectedTool !== "refresh";
+        document.getElementById("message-view").hidden = selectedTool !== "message";
+        document.getElementById("complaint-view").hidden = selectedTool !== "complaint";
+        if (selectedTool === "message") renderMessageWidget();
+        if (selectedTool === "complaint") renderComplaintWidget();
+        const focusTarget =
+          selectedTool === "message"
+            ? messageField
+            : selectedTool === "complaint"
+              ? complaintTitleField
+              : targetField;
+        focusTarget.focus();
       });
 
       window.onTurnstileLoad = () => {
@@ -368,6 +429,7 @@ export function homePage(sitekey: string): string {
           action: "refresh_request",
         });
         if (toolChoice.value === "message") renderMessageWidget();
+        if (toolChoice.value === "complaint") renderComplaintWidget();
       };
 
       function showNotice(notice, message, kind) {
@@ -477,6 +539,53 @@ export function homePage(sitekey: string): string {
           resetTurnstile(messageWidgetId);
           button.disabled = false;
           buttonLabel.textContent = "Send message";
+        }
+      });
+
+      complaintForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        if (!complaintForm.reportValidity()) return;
+
+        const token = turnstileToken(complaintForm);
+        if (!token) {
+          showNotice(document.getElementById("complaint-notice"), "Complete the security check before sending.", "error");
+          return;
+        }
+
+        const button = document.getElementById("complaint-button");
+        const buttonLabel = document.getElementById("complaint-button-label");
+        const notice = document.getElementById("complaint-notice");
+        button.disabled = true;
+        buttonLabel.textContent = "Sending…";
+        notice.dataset.visible = "false";
+
+        try {
+          const response = await fetch("/complaint", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              title: complaintTitleField.value,
+              description: document.getElementById("complaint-description").value,
+              affectedUrls: document.getElementById("complaint-urls").value,
+              turnstileToken: token,
+            }),
+          });
+          const result = await response.json();
+
+          if (!response.ok) {
+            showNotice(notice, result.error || "The complaint could not be sent.", "error");
+            return;
+          }
+
+          showNotice(notice, "Complaint sent to the admin on Telegram.", "success");
+          complaintForm.reset();
+          complaintTitleField.focus();
+        } catch {
+          showNotice(notice, "Could not reach WikiHelper. Check your connection and try again.", "error");
+        } finally {
+          resetTurnstile(complaintWidgetId);
+          button.disabled = false;
+          buttonLabel.textContent = "Send complaint";
         }
       });
     </script>

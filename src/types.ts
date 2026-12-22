@@ -22,3 +22,9 @@ export interface NewRequestInput {
   target: string;
   note: string | null;
 }
+
+export interface ComplaintInput {
+  title: string;
+  description: string;
+  affectedUrls: string[];
+}

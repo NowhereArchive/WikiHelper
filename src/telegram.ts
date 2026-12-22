@@ -1,4 +1,4 @@
-import type { AppBindings, RequestType, WikiRequest } from "./types";
+import type { AppBindings, ComplaintInput, RequestType, WikiRequest } from "./types";
 
 const REQUESTS_PER_PAGE = 12;
 
@@ -216,6 +216,30 @@ export async function sendAdminMessage(env: AppBindings, message: string): Promi
     env,
     env.ADMIN_TELEGRAM_ID,
     ["Message from WikiHelper", "", message].join("\n"),
+  );
+}
+
+export async function sendComplaintNotification(
+  env: AppBindings,
+  complaint: ComplaintInput,
+): Promise<void> {
+  if (!env.ADMIN_TELEGRAM_ID) {
+    throw new TelegramApiError("sendMessage");
+  }
+
+  await sendMessage(
+    env,
+    env.ADMIN_TELEGRAM_ID,
+    [
+      "Complaint from WikiHelper",
+      `Title: ${complaint.title}`,
+      "",
+      "Description:",
+      complaint.description,
+      ...(complaint.affectedUrls.length > 0
+        ? ["", "Affected URLs:", ...complaint.affectedUrls]
+        : []),
+    ].join("\n"),
   );
 }
 
