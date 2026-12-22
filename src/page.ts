@@ -1,0 +1,490 @@
+export function homePage(sitekey: string): string {
+  const sitekeyLiteral = JSON.stringify(sitekey).replace(/</g, "\\u003c");
+  return String.raw`<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f8f9fa">
+    <title>WikiHelper</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: "Segoe UI", Arial, sans-serif;
+        color: #202122;
+        background: #f8f9fa;
+        --ink: #202122;
+        --muted: #54595d;
+        --line: #a2a9b1;
+        --surface: #fff;
+        --teal: #087c70;
+        --teal-dark: #075e57;
+        --error: #b32424;
+      }
+
+      * { box-sizing: border-box; }
+
+      body {
+        min-width: 320px;
+        min-height: 100vh;
+        margin: 0;
+        background: #f8f9fa;
+      }
+
+      button, input, select, textarea { font: inherit; }
+      button, select { cursor: pointer; }
+
+      .shell {
+        width: min(1040px, calc(100% - 40px));
+        margin: 0 auto;
+      }
+
+      .topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        min-height: 62px;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        color: var(--ink);
+        font-size: 16px;
+        font-weight: 650;
+        text-decoration: none;
+      }
+
+      main { padding: 38px 0 60px; }
+
+      .intro {
+        max-width: 720px;
+        margin-bottom: 30px;
+      }
+
+      h1 {
+        margin: 0;
+        color: var(--ink);
+        font-size: clamp(28px, 3vw, 34px);
+        font-weight: 600;
+        letter-spacing: -.025em;
+        line-height: 1.2;
+      }
+
+      .tool-choice {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 26px;
+      }
+
+      .tool-choice label {
+        color: var(--muted);
+        font-size: 13px;
+        font-weight: 600;
+      }
+
+      .tool-choice select {
+        min-width: 220px;
+        min-height: 40px;
+        padding: 0 34px 0 10px;
+        border: 1px solid var(--line);
+        border-radius: 2px;
+        background: var(--surface);
+        color: var(--ink);
+        font: inherit;
+      }
+
+      .tool-choice select:focus-visible {
+        outline: 2px solid var(--teal-dark);
+        outline-offset: 2px;
+      }
+
+      .desk {
+        max-width: 680px;
+      }
+
+      .sheet { min-width: 0; }
+
+      .section-heading {
+        margin: 0;
+        font-size: 18px;
+        font-weight: 600;
+      }
+
+      .section-copy {
+        margin: 6px 0 22px;
+        color: var(--muted);
+        font-size: 14px;
+        line-height: 1.5;
+      }
+
+      .tool-view[hidden] { display: none; }
+
+      .field { margin-top: 18px; }
+
+      .field label, .field legend {
+        display: block;
+        margin-bottom: 6px;
+        color: var(--ink);
+        font-size: 14px;
+        font-weight: 600;
+      }
+
+      .field select, .field input, .field textarea {
+        width: 100%;
+        border: 1px solid var(--line);
+        border-radius: 2px;
+        outline: none;
+        background: var(--surface);
+        color: var(--ink);
+        transition: border-color .12s ease, box-shadow .12s ease;
+      }
+
+      .field select, .field input { min-height: 44px; padding: 0 11px; }
+      .field textarea { min-height: 92px; padding: 10px 11px; resize: vertical; }
+
+      .field select:focus, .field input:focus, .field textarea:focus {
+        border-color: var(--teal);
+        box-shadow: 0 0 0 2px rgba(8, 124, 112, .18);
+      }
+
+      .hint {
+        margin: 7px 0 0;
+        color: var(--muted);
+        font-size: 12px;
+        line-height: 1.5;
+      }
+
+      .form-bottom {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 12px 16px;
+        margin-top: 22px;
+      }
+
+      .send {
+        display: inline-flex;
+        min-height: 40px;
+        align-items: center;
+        justify-content: center;
+        padding: 0 16px;
+        border: 1px solid var(--teal-dark);
+        border-radius: 2px;
+        background: var(--teal);
+        color: #fff;
+        font-size: 14px;
+        font-weight: 600;
+        transition: background .12s ease;
+      }
+
+      .send:hover:not(:disabled) { background: var(--teal-dark); }
+      .send:disabled { cursor: wait; opacity: .7; }
+
+      .send:focus-visible, .brand:focus-visible {
+        outline: 2px solid var(--teal-dark);
+        outline-offset: 3px;
+      }
+
+      .assurance {
+        max-width: 300px;
+        color: var(--muted);
+        font-size: 12px;
+        line-height: 1.5;
+      }
+
+      .notice {
+        display: none;
+        margin-top: 20px;
+        padding: 11px 13px;
+        border-left: 2px solid var(--teal);
+        background: #f1f8f6;
+        color: var(--ink);
+        font-size: 13px;
+        line-height: 1.55;
+      }
+
+      .notice[data-kind="error"] {
+        border-color: var(--error);
+        background: #fdf2f2;
+        color: #7a1f1f;
+      }
+
+      .notice[data-visible="true"] { display: block; }
+
+      @media (max-width: 760px) {
+        .shell { width: min(100% - 32px, 600px); }
+        main { padding: 30px 0 44px; }
+        .intro { margin-bottom: 24px; }
+      }
+
+      @media (max-width: 420px) {
+        .topbar { min-height: 58px; }
+        .tool-choice {
+          align-items: stretch;
+          flex-direction: column;
+          gap: 6px;
+        }
+        .tool-choice select { width: 100%; }
+        .form-bottom { align-items: stretch; }
+        .send { width: 100%; }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after {
+          scroll-behavior: auto !important;
+          transition-duration: .01ms !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="shell">
+      <header class="topbar">
+        <a class="brand" href="/" aria-label="WikiHelper home">WikiHelper</a>
+      </header>
+
+      <main>
+        <section class="intro" aria-labelledby="page-title">
+          <h1 id="page-title">Wiki tools</h1>
+        </section>
+
+        <div class="tool-choice">
+          <label for="tool-choice">Choose a tool</label>
+          <select id="tool-choice">
+            <option value="refresh">Refresh pages</option>
+            <option value="message">Message the admin</option>
+          </select>
+        </div>
+
+        <div class="desk">
+          <section class="sheet tool-view" id="refresh-view" aria-labelledby="refresh-title">
+            <h2 class="section-heading" id="refresh-title">Refresh pages</h2>
+            <p class="section-copy">Ask the admin to refresh a category or template. Requests are reviewed first, so it may take a little while.</p>
+
+            <form id="request-form">
+              <div class="field">
+                <label for="request-type">What should be refreshed?</label>
+                <select id="request-type" name="type" required>
+                  <option value="category">Category members</option>
+                  <option value="template">Pages using a template</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="target">Category or template name</label>
+                <input id="target" name="target" type="text" maxlength="200" required
+                  autocomplete="off" placeholder="For example, Characters or Sinner_Infobox">
+                <p class="hint">Enter the name without “Category:” or “Template:”.</p>
+              </div>
+
+              <div class="field">
+                <label for="note">Note <span class="hint">(optional)</span></label>
+                <textarea id="note" name="note" maxlength="500"
+                  placeholder="What should the admin know?"></textarea>
+              </div>
+
+              <div class="field">
+                <div id="request-turnstile"></div>
+                <p class="hint">Complete the security check before sending.</p>
+              </div>
+
+              <div class="form-bottom">
+                <button class="send" id="request-button" type="submit">
+                  <span id="request-button-label">Send refresh request</span>
+                </button>
+                <span class="assurance">Your IP is never shown to the admin. A scrambled version is used only to limit spam.</span>
+              </div>
+              <p class="hint">Limited to a few submissions per hour.</p>
+              <div class="notice" id="request-notice" role="status" aria-live="polite"></div>
+            </form>
+          </section>
+
+          <section class="sheet tool-view" id="message-view" aria-labelledby="message-title" hidden>
+            <h2 class="section-heading" id="message-title">Message the admin</h2>
+            <p class="section-copy">Have a question or something to report? Send the admin a note. For page refreshes, use the Refresh pages tool.</p>
+
+            <form id="message-form">
+              <div class="field">
+                <label for="message">Your message</label>
+                <textarea id="message" name="message" maxlength="2000" required
+                  placeholder="What would you like the admin to know?"></textarea>
+                <p class="hint">Up to 2,000 characters. If you’d like a reply, say how to reach you (like your wiki username).</p>
+              </div>
+
+              <div class="field">
+                <div id="message-turnstile"></div>
+                <p class="hint">Complete the security check before sending.</p>
+              </div>
+
+              <div class="form-bottom">
+                <button class="send" id="message-button" type="submit">
+                  <span id="message-button-label">Send message</span>
+                </button>
+                <span class="assurance">Your IP is never shown to the admin. A scrambled version is used only to limit spam.</span>
+              </div>
+              <p class="hint">Limited to a few submissions per hour.</p>
+              <div class="notice" id="message-notice" role="status" aria-live="polite"></div>
+            </form>
+          </section>
+
+        </div>
+      </main>
+    </div>
+
+    <script>
+      const form = document.getElementById("request-form");
+      const messageForm = document.getElementById("message-form");
+      const toolChoice = document.getElementById("tool-choice");
+      const typeField = document.getElementById("request-type");
+      const targetField = document.getElementById("target");
+      const noteField = document.getElementById("note");
+      const messageField = document.getElementById("message");
+      let requestWidgetId;
+      let messageWidgetId;
+
+      function renderMessageWidget() {
+        if (messageWidgetId === undefined && window.turnstile) {
+          messageWidgetId = window.turnstile.render("#message-turnstile", {
+            sitekey: ${sitekeyLiteral},
+            action: "admin_message",
+          });
+        }
+      }
+
+      toolChoice.addEventListener("change", () => {
+        const showMessage = toolChoice.value === "message";
+        document.getElementById("refresh-view").hidden = showMessage;
+        document.getElementById("message-view").hidden = !showMessage;
+        if (showMessage) renderMessageWidget();
+        (showMessage ? messageField : targetField).focus();
+      });
+
+      window.onTurnstileLoad = () => {
+        requestWidgetId = window.turnstile.render("#request-turnstile", {
+          sitekey: ${sitekeyLiteral},
+          action: "refresh_request",
+        });
+        if (toolChoice.value === "message") renderMessageWidget();
+      };
+
+      function showNotice(notice, message, kind) {
+        notice.textContent = message;
+        notice.dataset.kind = kind;
+        notice.dataset.visible = "true";
+      }
+
+      function turnstileToken(form) {
+        const token = new FormData(form).get("cf-turnstile-response");
+        return typeof token === "string" ? token : "";
+      }
+
+      function resetTurnstile(widgetId) {
+        if (widgetId !== undefined && window.turnstile) {
+          window.turnstile.reset(widgetId);
+        }
+      }
+
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        if (!form.reportValidity()) return;
+
+        const token = turnstileToken(form);
+        if (!token) {
+          showNotice(document.getElementById("request-notice"), "Complete the security check before sending.", "error");
+          return;
+        }
+
+        const button = document.getElementById("request-button");
+        const buttonLabel = document.getElementById("request-button-label");
+        const notice = document.getElementById("request-notice");
+        button.disabled = true;
+        buttonLabel.textContent = "Sending…";
+        notice.dataset.visible = "false";
+
+        try {
+          const response = await fetch("/request", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              type: typeField.value,
+              target: targetField.value,
+              note: noteField.value,
+              turnstileToken: token,
+            }),
+          });
+          const result = await response.json();
+
+          if (!response.ok) {
+            showNotice(notice, result.error || "The request could not be sent.", "error");
+            return;
+          }
+
+          showNotice(
+            notice,
+            "Request sent! The admin will review it soon.",
+            "success",
+          );
+          form.reset();
+          targetField.focus();
+        } catch {
+          showNotice(notice, "Could not reach WikiHelper. Check your connection and try again.", "error");
+        } finally {
+          resetTurnstile(requestWidgetId);
+          button.disabled = false;
+          buttonLabel.textContent = "Send refresh request";
+        }
+      });
+
+      messageForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        if (!messageForm.reportValidity()) return;
+
+        const token = turnstileToken(messageForm);
+        if (!token) {
+          showNotice(document.getElementById("message-notice"), "Complete the security check before sending.", "error");
+          return;
+        }
+
+        const button = document.getElementById("message-button");
+        const buttonLabel = document.getElementById("message-button-label");
+        const notice = document.getElementById("message-notice");
+        button.disabled = true;
+        buttonLabel.textContent = "Sending…";
+        notice.dataset.visible = "false";
+
+        try {
+          const response = await fetch("/message", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ message: messageField.value, turnstileToken: token }),
+          });
+          const result = await response.json();
+
+          if (!response.ok) {
+            showNotice(notice, result.error || "The message could not be sent.", "error");
+            return;
+          }
+
+          showNotice(notice, "Message sent to the admin on Telegram.", "success");
+          messageForm.reset();
+          messageField.focus();
+        } catch {
+          showNotice(notice, "Could not reach WikiHelper. Check your connection and try again.", "error");
+        } finally {
+          resetTurnstile(messageWidgetId);
+          button.disabled = false;
+          buttonLabel.textContent = "Send message";
+        }
+      });
+    </script>
+    <script
+      src="https://challenges.cloudflare.com/turnstile/v0/api.js?onload=onTurnstileLoad&render=explicit"
+      async
+      defer
+    ></script>
+  </body>
+  </html>`;
+}

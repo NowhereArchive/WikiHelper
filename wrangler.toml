@@ -1,0 +1,32 @@
+name = "wikihelper-approval-console"
+main = "src/index.ts"
+compatibility_date = "2026-12-17"
+upload_source_maps = true
+
+[observability]
+enabled = true
+
+[observability.logs]
+enabled = true
+head_sampling_rate = 1
+
+[observability.traces]
+enabled = true
+head_sampling_rate = 0.1
+
+[vars]
+WIKI_API_URL = "https://nowherearchive.miraheze.org/w/api.php"
+USER_AGENT = "WikiHelperApprovalConsole/1.0 (contact: Nowhere Archive)"
+ADMIN_TELEGRAM_ID = "5827537396"
+BATCH_DELAY_MS = "500"
+MAX_SUBMISSIONS_PER_HOUR = "100"
+TURNSTILE_SITE_KEY = "0x4AAAAAAG0qo0NjNr2Xu8Xw"
+TURNSTILE_HOSTNAMES = "wikihelper-approval-console.nowherearchivist.workers.dev"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "wikihelper-db"
+database_id = "1f9c0a23-ab85-4799-a2de-e5d2cccc15e8"
+
+[triggers]
+crons = ["* * * * *"]

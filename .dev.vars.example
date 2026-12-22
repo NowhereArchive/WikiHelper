@@ -1,0 +1,8 @@
+BOT_USERNAME=replace-with-bot-username
+BOT_PASSWORD=replace-with-bot-password
+TELEGRAM_BOT_TOKEN=replace-with-test-bot-token
+TELEGRAM_WEBHOOK_SECRET=replace-with-webhook-path-secret
+TELEGRAM_SECRET_TOKEN=replace-with-telegram-secret-token
+REQUESTER_HASH_SECRET=replace-with-a-random-secret
+TURNSTILE_SECRET=replace-with-turnstile-secret-key
+TURNSTILE_HOSTNAMES=localhost,127.0.0.1
